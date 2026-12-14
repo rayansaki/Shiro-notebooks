@@ -141,6 +141,16 @@ export function undoChange(notebook, change) {
     return out;
 }
 
+/** Puts an undone change back in. Returns the new notebook. */
+export function redoChange(notebook, change) {
+    const out = notebook.map(e => ({ ...e }));
+    const i = out.findIndex(e => keyOf(e) === change.key);
+    if (change.after) {
+        if (i >= 0) out[i] = { ...change.after }; else out.push({ ...change.after });
+    } else if (i >= 0) out.splice(i, 1);
+    return out;
+}
+
 /** Reads a whole notebook (the seed run, or a hand edit). Later lines for the same entry win. */
 export function notebookFromLines(lines, pages) {
     const { items, warnings } = parseLines(lines, pages);

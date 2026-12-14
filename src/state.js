@@ -138,3 +138,13 @@ export function notebookAt(upto = ctx().chat.length) {
 export function latestSnapIndex() {
     return findSnapBefore(ctx().chat.length)?.index ?? -1;
 }
+
+/** The newest character reply in the chat (not a swipe still being written), or -1. */
+export function lastReplyIndex() {
+    const chat = ctx().chat;
+    for (let i = chat.length - 1; i >= 0; i--) {
+        if (isPendingSwipe(chat[i])) continue;
+        if (isStoryReply(chat[i])) return i;
+    }
+    return -1;
+}

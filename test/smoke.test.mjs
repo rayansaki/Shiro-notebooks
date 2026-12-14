@@ -123,6 +123,7 @@ test('the whole flow in a pretend SillyTavern', { skip: !JSDOM && 'jsdom not ins
     const strip = document.querySelector(`#chat .mes[mesid="${r.index}"] .snb-strip`);
     assert.ok(strip, 'strip drawn');
     assert.equal(strip.querySelectorAll('[data-snb-undo]').length, 2);
+    assert.equal(strip.querySelector('[data-snb-toggle]').textContent, 'Open');
     const firstReply = r.index;
 
     // The next turn sees the updated notebook.
@@ -130,10 +131,20 @@ test('the whole flow in a pretend SillyTavern', { skip: !JSDOM && 'jsdom not ins
     assert.match(r.prompt.at(-1).content, /milestones \| c \| ticked \| Learn a song on guitar/);
     assert.match(r.prompt.at(-1).content, /deals \| pub_bet \| open/);
     assert.equal(getSnap(st.chat[r.index]).changes.length, 0);
-    assert.equal(document.querySelector(`#chat .mes[mesid="${r.index}"] .snb-strip`), null, 'no strip on a quiet turn');
-    // The older reply's strip no longer offers Undo.
-    st.eventSource.emit('MESSAGE_UPDATED', firstReply);
+    const quiet = document.querySelector(`#chat .mes[mesid="${r.index}"] .snb-strip`);
+    assert.ok(quiet, 'the newest reply always has a strip');
+    assert.match(quiet.textContent, /no changes this turn/);
+    // The older reply's strip stays (it has changes) but no longer offers Undo.
+    assert.ok(document.querySelector(`#chat .mes[mesid="${firstReply}"] .snb-strip`));
     assert.equal(document.querySelectorAll(`#chat .mes[mesid="${firstReply}"] [data-snb-undo]`).length, 0);
+    // Open/Close: the button toggles the window and its label follows.
+    quiet.querySelector('[data-snb-toggle]').click();
+    await new Promise(r => setTimeout(r, 0));
+    assert.equal(document.querySelector(`#chat .mes[mesid="${r.index}"] [data-snb-toggle]`).textContent, 'Close');
+    document.querySelector(`#chat .mes[mesid="${r.index}"] [data-snb-toggle]`).click();
+    await new Promise(r => setTimeout(r, 0));
+    assert.equal(document.querySelector(`#chat .mes[mesid="${r.index}"] [data-snb-toggle]`).textContent, 'Open');
+    const quietIndex = r.index;
 
     // A swipe starts from the notebook before that reply, not from the reply's own copy.
     r = await generate(st, 'swipe', `Swiped.\n\n${TRACKER}\n\n<notebook>\nnotes | hoodie | - | Sam's grey hoodie | Mara spilled tea on it.\n</notebook>`);
@@ -147,11 +158,20 @@ test('the whole flow in a pretend SillyTavern', { skip: !JSDOM && 'jsdom not ins
     const undone = getSnap(st.chat[r.index]);
     assert.equal(undone.changes[0].undone, true);
     assert.match(undone.after.find(e => e.id === 'hoodie').note, /courier Davit/);
+    assert.equal(document.querySelectorAll(`#chat .mes[mesid="${r.index}"] [data-snb-redo]`).length, 1, 'Redo offered');
+    // A swipe replaced the quiet reply's text, so the reply before it shows no stale strip.
+    assert.equal(quietIndex, r.index);
+    // Redo puts it back.
+    document.querySelector(`#chat .mes[mesid="${r.index}"] [data-snb-redo]`).click();
+    await new Promise(r => setTimeout(r, 0));
+    const redone = getSnap(st.chat[r.index]);
+    assert.equal(redone.changes[0].undone, undefined);
+    assert.match(redone.after.find(e => e.id === 'hoodie').note, /spilled tea/);
 
     // Continue adds to the same reply's changes.
-    r = await generate(st, 'continue', '\n<notebook>\nprojects | auntie_brenda | live | Operation Auntie Brenda | Comments posting since 21:00.\n</notebook>');
+    r = await generate(st, 'continue', '\n<notebook>\nprojects | auntie_brenda | live | Operation Auntie Brenda | Comments posting since 21:00.\ndeals | dishes | remove\n</notebook>');
     const cont = getSnap(st.chat[r.index]);
-    assert.deepEqual(cont.changes.map(c => c.key), ['notes/hoodie', 'projects/auntie_brenda']);
+    assert.deepEqual(cont.changes.map(c => c.key), ['notes/hoodie', 'projects/auntie_brenda', 'deals/dishes']);
     assert.ok(!st.chat[r.index].mes.includes('<notebook>'));
 
     // Hand edit saves to the newest copy.
@@ -185,8 +205,21 @@ test('the whole flow in a pretend SillyTavern', { skip: !JSDOM && 'jsdom not ins
     assert.equal(body.querySelectorAll('.snb-chip').length, 3);
     assert.match(body.querySelector('.snb-margin').textContent, /smoke alarm/);
     assert.ok(body.querySelector('.snb-progress'), 'goal boxes');
+    assert.equal(body.querySelectorAll('.snb-paper .snb-ins, .snb-paper .snb-del').length, 0, 'no marks on an unchanged page');
     body.querySelector('[data-page="deals"]').click();
     assert.equal(body.querySelector('.snb-paper h3').textContent, 'Deals & debts');
     assert.ok(body.querySelectorAll('.snb-pill-orange').length >= 2);
+    const gone = body.querySelector('.snb-entry-removed .snb-title .snb-del');
+    assert.equal(gone?.textContent, 'Dishes rota', 'a removed entry shows struck through this turn');
+    assert.match(body.querySelector('[data-page="deals"]').textContent, /changed/);
+    body.querySelector('[data-page="projects"]').click();
+    const ins = [...body.querySelectorAll('.snb-paper .snb-ins')].map(x => x.textContent);
+    const del = [...body.querySelectorAll('.snb-paper .snb-del')].map(x => x.textContent);
+    assert.ok(ins.includes('Comments posting since 21:00.'), ins.join(' / '));
+    assert.ok(del.some(t => /Monday night/.test(t)), 'old note struck through');
+    assert.equal(body.querySelector('.snb-oldstatus')?.textContent, 'planned');
+    // Toggle from the strip closes the open window.
+    document.querySelector('#chat [data-snb-toggle]').click();
+    assert.equal(document.querySelector('#snb_win_notebook').classList.contains('snb-open'), false);
     assert.equal(st.toasts.filter(t => t[0] === 'err').length, 0, JSON.stringify(st.toasts));
 });

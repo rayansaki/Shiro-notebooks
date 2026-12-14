@@ -18,6 +18,7 @@ export class FloatingWindow {
      * @param {number} [o.minWidth]
      * @param {number} [o.minHeight]
      * @param {boolean} [o.minimisable]
+     * @param {() => void} [o.onOpen]
      * @param {() => void} [o.onClose]
      */
     constructor(o) {
@@ -60,6 +61,7 @@ export class FloatingWindow {
         this.raise();
         this.clamp();
         saveOne(this.o.id, { open: true });
+        this.o.onOpen?.();
     }
 
     close() {

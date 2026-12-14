@@ -1,6 +1,6 @@
 // Turns: what goes into the prompt, reading the reply's changes, the first version, undo and edits.
 import {
-    extractBlock, parseLines, applyItems, undoChange, notebookFromLines, notebookToText,
+    extractBlock, parseLines, applyItems, undoChange, redoChange, notebookFromLines, notebookToText,
     turnPrompt, seedPrompt, handbackPrompt,
 } from './notebook.js';
 import {
@@ -185,6 +185,20 @@ export async function undo(index, changeIndex) {
     if (!ch || ch.undone) return;
     snap.after = undoChange(snap.after, ch);
     ch.undone = true;
+    writeSnap(index, snap);
+    await c.saveChat();
+    emit({ index });
+}
+
+/** Puts an undone change on the newest reply back in. */
+export async function redo(index, changeIndex) {
+    const c = ctx();
+    if (index !== latestSnapIndex()) return;
+    const snap = structuredClone(getSnap(c.chat[index]));
+    const ch = snap?.changes?.[changeIndex];
+    if (!ch || !ch.undone) return;
+    snap.after = redoChange(snap.after, ch);
+    delete ch.undone;
     writeSnap(index, snap);
     await c.saveChat();
     emit({ index });

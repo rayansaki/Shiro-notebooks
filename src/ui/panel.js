@@ -40,7 +40,8 @@ const ICON = {
 };
 
 export function createPanel() {
-    win = new FloatingWindow({ id: 'notebook', title: 'Notebook', width: 720, height: 600, minWidth: 320, minHeight: 240 });
+    const announce = () => document.dispatchEvent(new CustomEvent('snb-window'));
+    win = new FloatingWindow({ id: 'notebook', title: 'Notebook', width: 720, height: 600, minWidth: 320, minHeight: 240, onOpen: announce, onClose: announce });
     win.el.classList.add('snb-notebook-window');
     win.body.addEventListener('click', onClick);
     win.body.addEventListener('change', onChange);
@@ -51,6 +52,11 @@ export function openPanel() {
     if (!win) return;
     win.open();
     renderPanel();
+}
+
+export function togglePanel() {
+    if (!win) return;
+    if (win.isOpen) win.close(); else openPanel();
 }
 
 // ---------- rendering ----------
@@ -98,24 +104,26 @@ function pagesView(s, meta) {
     const at = notebookAt();
     const nb = at?.notebook || [];
     if (!page || !s.pages.some(p => p.id === page)) page = s.pages[0]?.id;
-    // Entries the newest reply changed are highlighted.
+    // The newest reply's changes are marked like tracked changes; they go once the next reply arrives.
     const latest = latestSnapIndex();
-    const fresh = new Map();
-    if (latest >= 0) for (const c of getSnap(ctx().chat[latest])?.changes || []) if (!c.undone && c.after) fresh.set(c.key, c.kind);
+    const marks = new Map();
+    if (latest >= 0) for (const c of getSnap(ctx().chat[latest])?.changes || []) if (!c.undone) marks.set(c.key, c);
+    const removed = [...marks.values()].filter(c => c.kind === 'removed' && c.before).map(c => ({ ...c.before, removedNow: true }));
     const p = s.pages.find(x => x.id === page);
     const tabs = s.pages.map((x, i) => {
         const n = nb.filter(e => e.page === x.id && e.id !== 'margin' && e.id !== 'goal').length;
-        const changed = nb.some(e => e.page === x.id && fresh.has(keyOf(e)));
+        const changed = [...marks.keys()].some(k => k.startsWith(`${x.id}/`));
         return `<button type="button" class="snb-tab ${x.id === page ? 'snb-on' : ''}" data-page="${esc(x.id)}" style="--snb-tab:${TAB_COLOURS[i % TAB_COLOURS.length]}" aria-pressed="${x.id === page}">
-            <span>${esc(x.name)}</span><small>${n} ${n === 1 ? 'entry' : 'entries'}${changed ? ' · new' : ''}</small></button>`;
+            <span>${esc(x.name)}</span><small>${n} ${n === 1 ? 'entry' : 'entries'}${changed ? ' · changed' : ''}</small></button>`;
     }).join('');
+    const entries = p ? [...nb.filter(e => e.page === p.id), ...removed.filter(e => e.page === p.id)] : [];
     return `${toolbar(meta)}
         <div class="snb-book">
             <div class="snb-rings" aria-hidden="true">${'<span></span>'.repeat(6)}</div>
-            <div class="snb-paper">${p ? pageHtml(p, nb.filter(e => e.page === p.id), fresh) : ''}</div>
+            <div class="snb-paper">${p ? pageHtml(p, entries, marks) : ''}</div>
             <div class="snb-tabs">${tabs}</div>
         </div>
-        ${at?.index >= 0 ? `<div class="snb-hint">As of reply #${at.index}${at.snap?.edited ? ' (edited by hand)' : ''}.</div>` : '<div class="snb-hint">First version, built from the chat.</div>'}`;
+        ${at?.index >= 0 ? `<div class="snb-hint">As of reply #${at.index}${at.snap?.edited ? ' (edited by hand)' : ''}. <span class="snb-ins">Blue</span> is new this turn, <span class="snb-del">red</span> is gone.</div>` : '<div class="snb-hint">First version, built from the chat.</div>'}`;
 }
 
 function progress(goal) {
@@ -126,27 +134,47 @@ function progress(goal) {
     return `<span class="snb-progress" aria-label="${have} of ${want}">${'<i class="snb-box snb-full"></i>'.repeat(have)}${'<i class="snb-box"></i>'.repeat(want - have)}<b>${have} / ${want}</b></span>`;
 }
 
-function pageHtml(p, entries, fresh) {
-    const goal = entries.find(e => e.id === 'goal');
-    const margin = entries.find(e => e.id === 'margin');
+/** Text with tracked-change marks: new text blue and underlined, old text red and struck through. */
+function tracked(field, e, mark) {
+    const now = e[field] || '';
+    if (e.removedNow) return now ? `<span class="snb-del">${esc(now)}</span>` : '';
+    if (!mark) return esc(now);
+    if (mark.kind === 'new') return now ? `<span class="snb-ins">${esc(now)}</span>` : '';
+    const was = mark.before?.[field] || '';
+    if (was === now) return esc(now);
+    return `${was ? `<span class="snb-del">${esc(was)}</span> ` : ''}${now ? `<span class="snb-ins">${esc(now)}</span>` : ''}`;
+}
+
+const markOf = (e, marks) => (e.removedNow ? null : marks.get(keyOf(e)) || null);
+
+function pageHtml(p, entries, marks) {
+    const goal = entries.find(e => e.id === 'goal' && !e.removedNow);
+    const margin = entries.find(e => e.id === 'margin' && !e.removedNow);
     const rest = entries.filter(e => e.id !== 'goal' && e.id !== 'margin');
     const order = [...p.statuses];
     for (const e of rest) if (!order.includes(e.status)) order.push(e.status);
     const groups = order.map(st => ({ st, list: rest.filter(e => e.status === st) })).filter(g => g.list.length);
-    const head = `<div class="snb-page-head"><h3>${esc(p.name)}</h3>${goal ? `<span class="snb-goal">${esc(goal.note || goal.title)}</span>${progress(goal)}` : ''}</div>`;
-    if (!groups.length) return `${head}<div class="snb-empty">Nothing here yet.</div>${margin ? `<div class="snb-margin">${esc(margin.title)}</div>` : ''}`;
+    const head = `<div class="snb-page-head"><h3>${esc(p.name)}</h3>${goal ? `<span class="snb-goal">${tracked(goal.note ? 'note' : 'title', goal, markOf(goal, marks))}</span>${progress(goal)}` : ''}</div>`;
+    const marginHtml = margin ? `<div class="snb-margin">${tracked('title', margin, markOf(margin, marks))}</div>` : '';
+    if (!groups.length) return `${head}<div class="snb-empty">Nothing here yet.</div>${marginHtml}`;
     const body = groups.map(g => {
         const kind = kindOf(g.st);
         const label = groupLabel(g.st);
         const items = kind === 'chip'
-            ? `<div class="snb-chips">${g.list.map(e => `<span class="snb-chip ${fresh.has(keyOf(e)) ? 'snb-fresh' : ''}" title="${esc(e.note)}">${esc(e.title)}</span>`).join('')}</div>`
-            : g.list.map(e => entryHtml(e, kind, fresh.get(keyOf(e)))).join('');
-        return `<section class="snb-group snb-k-${kind}">${label ? `<div class="snb-group-label">${esc(label)}${kind === 'chip' ? ` · ${g.list.length}` : ''}</div>` : ''}${items}</section>`;
+            ? `<div class="snb-chips">${g.list.map(e => chipHtml(e, markOf(e, marks))).join('')}</div>`
+            : g.list.map(e => entryHtml(e, kind, markOf(e, marks))).join('');
+        const count = kind === 'chip' ? g.list.filter(e => !e.removedNow).length : 0;
+        return `<section class="snb-group snb-k-${kind}">${label ? `<div class="snb-group-label">${esc(label)}${kind === 'chip' ? ` · ${count}` : ''}</div>` : ''}${items}</section>`;
     }).join('');
-    return `${head}<div class="snb-groups">${body}</div>${margin ? `<div class="snb-margin">${esc(margin.title)}</div>` : ''}`;
+    return `${head}<div class="snb-groups">${body}</div>${marginHtml}`;
 }
 
-function entryHtml(e, kind, freshKind) {
+function chipHtml(e, mark) {
+    const cls = e.removedNow ? 'snb-del' : mark?.kind === 'new' || (mark && mark.before?.status !== e.status) ? 'snb-ins' : '';
+    return `<span class="snb-chip ${cls}" title="${esc(e.note)}">${esc(e.title)}</span>`;
+}
+
+function entryHtml(e, kind, mark) {
     const box = kind === 'tick' || kind === 'done' ? `<span class="snb-mark snb-mark-tick">${ICON.tick}</span>`
         : kind === 'cross' ? `<span class="snb-mark snb-mark-cross">${ICON.cross}</span>`
         : kind === 'wait' ? '<span class="snb-mark snb-mark-wait">?</span>'
@@ -154,8 +182,10 @@ function entryHtml(e, kind, freshKind) {
         : kind === 'promise' ? '<span class="snb-mark snb-mark-promise"><i class="fa-regular fa-handshake"></i></span>'
         : '<span class="snb-dash">–</span>';
     const pill = kind.startsWith('pill-') ? `<span class="snb-pill snb-${kind}">${esc(e.status)}</span>` : '';
-    const tag = freshKind ? `<span class="snb-tag">${freshKind === 'new' ? 'new' : 'changed'}</span>` : '';
-    return `<div class="snb-entry ${freshKind ? 'snb-fresh' : ''}">${box}<div class="snb-entry-text"><div class="snb-title">${esc(e.title)}</div>${e.note ? `<div class="snb-note">${esc(e.note)}</div>` : ''}</div>${pill}${tag}</div>`;
+    const oldStatus = mark?.kind === 'updated' && mark.before?.status !== e.status
+        ? `<span class="snb-oldstatus" title="Status before this turn">${esc(mark.before.status)}</span>` : '';
+    const note = tracked('note', e, mark);
+    return `<div class="snb-entry ${e.removedNow ? 'snb-entry-removed' : ''}">${box}<div class="snb-entry-text"><div class="snb-title">${tracked('title', e, mark)}</div>${note ? `<div class="snb-note">${note}</div>` : ''}</div>${oldStatus}${pill}</div>`;
 }
 
 function editView() {

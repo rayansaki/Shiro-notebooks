@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-    DEFAULT_PAGES, extractBlock, parseLines, applyItems, undoChange, notebookFromLines, notebookToText,
+    DEFAULT_PAGES, extractBlock, parseLines, applyItems, undoChange, redoChange, notebookFromLines, notebookToText,
     parsePages, pagesToText, turnPrompt, seedPrompt, keyOf,
 } from '../src/notebook.js';
 
@@ -82,6 +82,17 @@ test('undo puts each kind of change back', () => {
     for (const ch of changes) after = undoChange(after, ch);
     const sort = (nb) => [...nb].sort((a, b) => keyOf(a).localeCompare(keyOf(b)));
     assert.deepEqual(sort(after), sort(before));
+});
+
+test('redo after undo gives the changed notebook again', () => {
+    const before = seed();
+    const { items } = parseLines(['milestones | c | ticked | Learn a song on guitar | Yes.', 'deals | new_bet | open | Bet | x', 'notes | mrs_aitken | remove'], DEFAULT_PAGES);
+    const { after, changes } = applyItems(before, items);
+    let nb = after;
+    for (const ch of changes) nb = undoChange(nb, ch);
+    for (const ch of changes) nb = redoChange(nb, ch);
+    const sort = (x) => [...x].sort((a, b) => keyOf(a).localeCompare(keyOf(b)));
+    assert.deepEqual(sort(nb), sort(after));
 });
 
 test('the same entry twice in one block counts once', () => {
