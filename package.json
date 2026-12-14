@@ -1,0 +1,9 @@
+{
+  "name": "shiro-notebooks",
+  "private": true,
+  "type": "module",
+  "description": "A character's ongoing threads kept as notebook pages for SillyTavern.",
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  }
+}

@@ -1,0 +1,23 @@
+<notebook>
+milestones | a | ticked | Cook a full dinner | Managed lasagne Thursday 15 Oct without the smoke alarm.
+milestones | b | ticked | Run 5k | Finished Friday 16 Oct in 31 minutes.
+milestones | c | waiting | Learn a song on guitar | Sent a voice note Saturday 13:20, waiting for his verdict.
+milestones | d | untried | Visit Skye |
+milestones | e | crossed | Bake sourdough | Gave up Friday after the starter died.
+milestones | f | untried | Climb Arthur's Seat at dawn |
+milestones | g | untried | Learn to swim properly |
+milestones | goal | - | Six goals before winter | Wants 6 ticked before the first snow; currently at 2 of 6.
+milestones | margin | - | two down and the smoke alarm survived
+deals | twenty_quid | open | £20 quiz bet | Sam owes Mara £20 from Thursday; insists on cash in person.
+deals | dishes | promise | Dishes rota | Sam promised Friday to do the dishes all next week.
+deals | meadows_photo | settled | Meadows photo | Mara sent it Saturday 11:42 holding the receipt.
+deals | mara_pass | token | Mara's dare pass | One unused pass from Thursday night.
+deals | margin | - | hes hoarding my 20 quid like a dragon
+projects | auntie_brenda | planned | Operation Auntie Brenda | Fake fan comments on Leo's baking videos, set for Monday night.
+projects | plant_swap | live | Plant swap | Swapping cuttings with the neighbours since Friday.
+projects | margin | - | leo is going to cry into his sponge cake
+notes | addresses | - | Flats 400m apart | Mara at 3F2, 14 Example Street; Sam at 1F1, 30 Sample Road.
+notes | hoodie | - | Sam's grey hoodie | Sam sent it via courier Davit Friday night; Mara wears it now.
+notes | mrs_aitken | - | Neighbour Mrs Aitken | Sam's 81-year-old neighbour across the landing.
+notes | margin | - | 400 metres away and still texting like its long distance
+</notebook>
