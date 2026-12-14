@@ -160,9 +160,11 @@ function pageHtml(p, entries, marks) {
     const body = groups.map(g => {
         const kind = kindOf(g.st);
         const label = groupLabel(g.st);
-        const items = kind === 'chip'
-            ? `<div class="snb-chips">${g.list.map(e => chipHtml(e, markOf(e, marks))).join('')}</div>`
-            : g.list.map(e => entryHtml(e, kind, markOf(e, marks))).join('');
+        // Small labels only for bare titles; anything with a note is written out in full.
+        const rows = kind === 'chip' ? g.list.filter(e => e.note || markOf(e, marks)?.before?.note) : g.list;
+        const bare = kind === 'chip' ? g.list.filter(e => !rows.includes(e)) : [];
+        const items = rows.map(e => entryHtml(e, kind, markOf(e, marks))).join('')
+            + (bare.length ? `<div class="snb-chips">${bare.map(e => chipHtml(e, markOf(e, marks))).join('')}</div>` : '');
         const count = kind === 'chip' ? g.list.filter(e => !e.removedNow).length : 0;
         return `<section class="snb-group snb-k-${kind}">${label ? `<div class="snb-group-label">${esc(label)}${kind === 'chip' ? ` · ${count}` : ''}</div>` : ''}${items}</section>`;
     }).join('');
@@ -170,8 +172,8 @@ function pageHtml(p, entries, marks) {
 }
 
 function chipHtml(e, mark) {
-    const cls = e.removedNow ? 'snb-del' : mark?.kind === 'new' || (mark && mark.before?.status !== e.status) ? 'snb-ins' : '';
-    return `<span class="snb-chip ${cls}" title="${esc(e.note)}">${esc(e.title)}</span>`;
+    const cls = e.removedNow ? 'snb-del' : mark ? 'snb-ins' : '';
+    return `<span class="snb-chip ${cls}">${tracked('title', e, mark)}</span>`;
 }
 
 function entryHtml(e, kind, mark) {
@@ -180,10 +182,11 @@ function entryHtml(e, kind, mark) {
         : kind === 'wait' ? '<span class="snb-mark snb-mark-wait">?</span>'
         : kind === 'token' ? '<span class="snb-mark snb-mark-token"><i class="fa-solid fa-ticket"></i></span>'
         : kind === 'promise' ? '<span class="snb-mark snb-mark-promise"><i class="fa-regular fa-handshake"></i></span>'
+        : kind === 'chip' ? '<span class="snb-mark snb-mark-empty"></span>'
         : '<span class="snb-dash">–</span>';
     const pill = kind.startsWith('pill-') ? `<span class="snb-pill snb-${kind}">${esc(e.status)}</span>` : '';
     const oldStatus = mark?.kind === 'updated' && mark.before?.status !== e.status
-        ? `<span class="snb-oldstatus" title="Status before this turn">${esc(mark.before.status)}</span>` : '';
+        ? `<span class="snb-oldstatus">${esc(mark.before.status)}</span>` : '';
     const note = tracked('note', e, mark);
     return `<div class="snb-entry ${e.removedNow ? 'snb-entry-removed' : ''}">${box}<div class="snb-entry-text"><div class="snb-title">${tracked('title', e, mark)}</div>${note ? `<div class="snb-note">${note}</div>` : ''}</div>${oldStatus}${pill}</div>`;
 }

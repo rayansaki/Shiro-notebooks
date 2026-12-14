@@ -24,7 +24,7 @@ Swipes, regenerates, continues and deleted replies are handled: every reply keep
 - **Lines the tracker keeps** in IMPORTANT STRINGS, e.g. `Cooldown, Current activity`. Things that change every turn belong there.
 - **Pages**, one per line: `id | Name | statuses | what goes on it`. The defaults are Milestones, Deals & debts, Projects and Notes. The "what goes on it" text is what the model reads, so be specific (e.g. "every goal on Mara's list in the card, including ones not started yet").
 
-Statuses with their own look: ticked, crossed, waiting, untried (small labels), open, claimed, settled, promise, token, planned, live, done, dropped. An entry with id `goal` shows under the page title, with boxes when it says something like "4 of 6". An entry with id `margin` is a handwritten note in the character's voice.
+Statuses with their own look: ticked, crossed, waiting, untried (small labels, unless the entry has a note), open, claimed, settled, promise, token, planned, live, done, dropped. An entry with id `goal` shows under the page title, with boxes when it says something like "4 of 6". An entry with id `margin` is a handwritten note in the character's voice.
 
 ## The line format
 

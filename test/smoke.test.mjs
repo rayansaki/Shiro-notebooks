@@ -147,7 +147,8 @@ test('the whole flow in a pretend SillyTavern', { skip: !JSDOM && 'jsdom not ins
     const quietIndex = r.index;
 
     // A swipe starts from the notebook before that reply, not from the reply's own copy.
-    r = await generate(st, 'swipe', `Swiped.\n\n${TRACKER}\n\n<notebook>\nnotes | hoodie | - | Sam's grey hoodie | Mara spilled tea on it.\n</notebook>`);
+    r = await generate(st, 'swipe', `Swiped.\n\n${TRACKER}\n\n<notebook>\nnotes | hoodie | - | Sam's grey hoodie | Mara spilled tea on it.\nweather | rain | - | Rain\n</notebook>`);
+    assert.match(document.querySelector(`#chat .mes[mesid="${r.index}"] .snb-strip-warn`).textContent, /Unknown page "weather"/, 'unreadable lines are written out');
     assert.match(r.prompt.at(-1).content, /milestones \| c \| ticked/);
     const sw = getSnap(st.chat[r.index]);
     assert.deepEqual(sw.changes.map(c => c.key), ['notes/hoodie']);
@@ -169,9 +170,9 @@ test('the whole flow in a pretend SillyTavern', { skip: !JSDOM && 'jsdom not ins
     assert.match(redone.after.find(e => e.id === 'hoodie').note, /spilled tea/);
 
     // Continue adds to the same reply's changes.
-    r = await generate(st, 'continue', '\n<notebook>\nprojects | auntie_brenda | live | Operation Auntie Brenda | Comments posting since 21:00.\ndeals | dishes | remove\n</notebook>');
+    r = await generate(st, 'continue', '\n<notebook>\nprojects | auntie_brenda | live | Operation Auntie Brenda | Comments posting since 21:00.\ndeals | dishes | remove\nmilestones | d | untried | Visit Skye | Sam suggested going in spring.\n</notebook>');
     const cont = getSnap(st.chat[r.index]);
-    assert.deepEqual(cont.changes.map(c => c.key), ['notes/hoodie', 'projects/auntie_brenda', 'deals/dishes']);
+    assert.deepEqual(cont.changes.map(c => c.key), ['notes/hoodie', 'projects/auntie_brenda', 'deals/dishes', 'milestones/d']);
     assert.ok(!st.chat[r.index].mes.includes('<notebook>'));
 
     // Hand edit saves to the newest copy.
@@ -202,10 +203,13 @@ test('the whole flow in a pretend SillyTavern', { skip: !JSDOM && 'jsdom not ins
     const body = document.querySelector('#snb_win_notebook .snb-win-body');
     assert.ok(body.querySelector('.snb-paper h3').textContent === 'Milestones');
     assert.equal(body.querySelectorAll('.snb-tab').length, 4);
-    assert.equal(body.querySelectorAll('.snb-chip').length, 3);
+    assert.equal(body.querySelectorAll('.snb-chip').length, 2, 'bare titles stay as labels');
+    assert.equal(body.querySelectorAll('.snb-paper [title]').length, 0, 'nothing hidden behind a hover');
+    const skye = [...body.querySelectorAll('.snb-k-chip .snb-entry')].find(x => /Visit Skye/.test(x.textContent));
+    assert.ok(skye, 'an untried entry with a note is written out as a row');
+    assert.equal(skye.querySelector('.snb-note .snb-ins')?.textContent, 'Sam suggested going in spring.');
     assert.match(body.querySelector('.snb-margin').textContent, /smoke alarm/);
     assert.ok(body.querySelector('.snb-progress'), 'goal boxes');
-    assert.equal(body.querySelectorAll('.snb-paper .snb-ins, .snb-paper .snb-del').length, 0, 'no marks on an unchanged page');
     body.querySelector('[data-page="deals"]').click();
     assert.equal(body.querySelector('.snb-paper h3').textContent, 'Deals & debts');
     assert.ok(body.querySelectorAll('.snb-pill-orange').length >= 2);

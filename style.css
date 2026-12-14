@@ -176,6 +176,7 @@
 .snb-mark-cross { color: var(--red); }
 .snb-mark-wait { color: var(--orange); }
 .snb-mark-token, .snb-mark-promise { border-color: var(--blue); color: var(--blue); font-size: 0.7em; }
+.snb-mark-empty { border-color: #8d8a96; }
 .snb-dash { flex: none; color: var(--orange); font-weight: 700; width: 12px; }
 .snb-pill { flex: none; font-size: 0.68em; font-weight: 700; text-transform: uppercase; border-radius: 99px; padding: 2px 8px; margin-top: 2px; }
 .snb-pill-orange { color: #8a4a0f; background: #fde3c6; }
@@ -215,3 +216,4 @@
 .snb-strip-text span { color: var(--snb-muted); }
 .snb-strip .menu_button { font-size: 0.9em; padding: 2px 10px; }
 .snb-strip-quiet { padding: 5px 10px; }
+.snb-strip-warn { font-family: ui-monospace, Consolas, monospace; font-size: 0.85em; color: var(--snb-muted); padding-left: 8px; word-break: break-word; }

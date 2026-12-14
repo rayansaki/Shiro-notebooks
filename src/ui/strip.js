@@ -58,7 +58,7 @@ export function renderStrip(index) {
             <span class="snb-strip-muted">${summary}${snap?.edited ? ' · edited by hand' : ''}</span>
             <span class="snb-flex"></span>
             <button type="button" class="menu_button snb-strip-btn" data-snb-toggle="1" aria-label="${toggleLabel()} the notebook">${toggleLabel()}</button>
-        </div>${rows}${warnings.length ? `<div class="snb-strip-muted" title="${esc(warnings.join('\n'))}">${warnings.length} line${warnings.length === 1 ? '' : 's'} couldn't be read (hover to see)</div>` : ''}`;
+        </div>${rows}${warnings.length ? `<div class="snb-strip-muted">${warnings.length === 1 ? 'A line' : `${warnings.length} lines`} couldn't be read:</div>${warnings.map(w => `<div class="snb-strip-warn">${esc(w)}</div>`).join('')}` : ''}`;
     const text = el.querySelector('.mes_text');
     if (text) text.after(box); else el.querySelector('.mes_block')?.appendChild(box);
 }
